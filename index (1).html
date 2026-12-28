@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Jason — Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --parchment:  #f5eedc;
+      --bark:       #2b1a0e;
+      --vine:       #5c7a3e;
+      --vine-light: #7da05a;
+      --sienna:     #b5451b;
+      --node-size:  130px;
+      --trunk-w:    3px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+
+    body {
+      background: var(--parchment);
+      color: var(--bark);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(0,0,0,.015) 2px,
+          rgba(0,0,0,.015) 4px
+        );
+    }
+
+    header {
+      text-align: center;
+      padding: 4rem 2rem 1rem;
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 6vw, 4rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: var(--bark);
+    }
+
+    header p {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--vine);
+      margin-top: 0.4rem;
+    }
+
+    .vine {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 0 4rem;
+    }
+
+    .vine::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: var(--trunk-w);
+      background: linear-gradient(to bottom, var(--vine), var(--vine-light));
+      border-radius: 2px;
+    }
+
+    .node-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: calc(var(--node-size) + 3rem);
+      padding: 1.5rem 2rem;
+    }
+
+    /* horizontal branch */
+    .node-row::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      height: var(--trunk-w);
+      background: var(--vine);
+      width: calc(50% - var(--node-size) / 2 - 2rem);
+    }
+
+    .node-row.left  { justify-content: flex-start; }
+    .node-row.right { justify-content: flex-end; }
+
+    .node-row.left::after  { left: 50%; }
+    .node-row.right::after { right: 50%; }
+
+    .node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.6rem;
+      width: calc(50% - 2rem);
+      max-width: 240px;
+    }
+
+    .node-circle {
+      width: var(--node-size);
+      height: var(--node-size);
+      border-radius: 50%;
+      overflow: hidden;
+      border: 4px solid var(--vine);
+      background: var(--bark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.25s, transform 0.25s;
+      box-shadow:
+        0 0 0 8px rgba(92,122,62,.12),
+        0 0 0 14px rgba(92,122,62,.06);
+    }
+
+    .node-circle img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .node-circle svg {
+      width: 48px;
+      height: 48px;
+      opacity: 0.45;
+      fill: var(--parchment);
+    }
+
+    a.node:hover .node-circle {
+      border-color: var(--sienna);
+      transform: scale(1.07);
+    }
+
+    .node-label {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--bark);
+      text-align: center;
+    }
+
+    .node-sub {
+      font-size: 0.75rem;
+      color: var(--vine);
+      text-align: center;
+      margin-top: -0.3rem;
+    }
+
+    .leaf {
+      position: absolute;
+      left: 50%;
+      width: 16px;
+      height: 26px;
+      background: var(--vine-light);
+      border-radius: 50% 50% 50% 0;
+      opacity: 0.5;
+      transform: translateX(-50%);
+    }
+    .leaf.r {
+      border-radius: 50% 50% 0 50%;
+      transform: translateX(-50%) scaleX(-1);
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem;
+      font-size: 0.78rem;
+      color: var(--vine);
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+    }
+
+    @media (max-width: 520px) {
+      :root { --node-size: 100px; }
+      .node-row { justify-content: center !important; padding: 1.5rem 1rem; }
+      .node-row::after { display: none; }
+      .node { width: 100%; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Jason</h1>
+    <p>photographer · designer · curator · scientist</p>
+  </header>
+
+  <div class="vine">
+
+    <div class="leaf" style="top: 15%;"></div>
+    <div class="leaf r" style="top: 35%;"></div>
+    <div class="leaf" style="top: 55%;"></div>
+    <div class="leaf r" style="top: 75%;"></div>
+
+    <!-- NODE: Photography (LEFT) -->
+    <div class="node-row left">
+      <a class="node" href="./photography">
+        <div class="node-circle">
+          <!-- swap in: <img src="thumbs/photography.jpg" alt="" /> -->
+          <svg viewBox="0 0 24 24"><path d="M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.92c.04-.34.07-.68.07-1.08s-.03-.73-.07-1.08l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.35-.07.7-.07 1.08s.03.73.07 1.08L4.51 13.5c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65z"/></svg>
+        </div>
+        <span class="node-label">Photography</span>
+        <span class="node-sub">portfolio &amp; galleries</span>
+      </a>
+    </div>
+
+    <!-- NODE: Graphic Design (RIGHT) -->
+    <div class="node-row right">
+      <a class="node" href="./design">
+        <div class="node-circle">
+          <!-- swap in: <img src="thumbs/design.jpg" alt="" /> -->
+          <svg viewBox="0 0 24 24"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37l-1.34-1.34a1 1 0 0 0-1.41 0L9 12.25 11.75 15l8.96-8.96a1 1 0 0 0 0-1.41z"/></svg>
+        </div>
+        <span class="node-label">Graphic Design</span>
+        <span class="node-sub">print, identity &amp; layout</span>
+      </a>
+    </div>
+
+    <!-- NODE: Playlists (LEFT) -->
+    <div class="node-row left">
+      <a class="node" href="./playlists">
+        <div class="node-circle">
+          <!-- swap in: <img src="thumbs/playlists.jpg" alt="" /> -->
+          <svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg>
+        </div>
+        <span class="node-label">Playlists</span>
+        <span class="node-sub">1,000+ curated</span>
+      </a>
+    </div>
+
+    <!-- NODE: Academia (RIGHT) -->
+    <div class="node-row right">
+      <a class="node" href="./academia">
+        <div class="node-circle">
+          <!-- swap in: <img src="thumbs/academia.jpg" alt="" /> -->
+          <svg viewBox="0 0 24 24"><path d="M12 3 1 9l4 2.18V15c0 3.87 3.13 7 7 7s7-3.13 7-7v-3.82L22 9l-10-6zm6 9.5v2.5c0 3.31-2.69 6-6 6s-6-2.69-6-6V12.5L12 15l6-2.5z"/></svg>
+        </div>
+        <span class="node-label">Academia</span>
+        <span class="node-sub">research &amp; writing</span>
+      </a>
+    </div>
+
+    <!--
+      TO ADD A NODE:
+      1. Copy any .node-row block above
+      2. Alternate left/right
+      3. Update href, node-label, node-sub
+      4. Either keep the placeholder SVG or swap in an <img>
+    -->
+
+  </div>
+
+  <footer>Nashville, TN — grown with care</footer>
+
+</body>
+</html>

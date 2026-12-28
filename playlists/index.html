@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Playlists</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5eedc; --card:#fbf6e9; --text:#2b1a0e; --vine:#5c7a3e; --accent:#b5451b; --line:rgba(43,26,14,.15);
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#1e140b; --card:#2b1a0e; --text:#f5eedc; --vine:#8fb36a; --accent:#e0703f; --line:rgba(245,238,220,.18); color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#1e140b; --card:#2b1a0e; --text:#f5eedc; --vine:#8fb36a; --accent:#e0703f; --line:rgba(245,238,220,.18); color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;min-height:100vh}
+header{text-align:center;padding:3rem 1.25rem 1rem}
+h1{font-family:'Playfair Display',Georgia,serif;font-size:clamp(2rem,6vw,3.2rem);line-height:1.1}
+header p{font-family:'Playfair Display',Georgia,serif;font-style:italic;color:var(--vine);margin-top:.4rem}
+.bar{max-width:1100px;margin:1.5rem auto;padding:0 1.25rem;display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+.bar input{flex:1 1 220px;background:var(--card);color:var(--text);border:2px solid var(--vine);border-radius:999px;padding:.6rem 1.1rem;font:inherit}
+.bar input::placeholder{color:var(--vine);opacity:.8}
+.count{font-size:.85rem;color:var(--vine)}
+.grid{max-width:1100px;margin:0 auto;padding:0 1.25rem 2rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1.25rem}
+.card{background:var(--card);border:2px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.card:hover{border-color:var(--accent);transform:translateY(-3px)}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--line)}
+.body{padding:.8rem .9rem 1rem;display:flex;flex-direction:column;gap:.4rem}
+.name{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:1rem;line-height:1.25}
+.desc{font-size:.82rem;opacity:.8;line-height:1.4}
+.tracks{list-style:none;border-top:1px dashed var(--line);margin-top:.3rem;padding-top:.5rem;font-size:.75rem;line-height:1.5}
+.tracks li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tracks span{color:var(--vine)}
+.empty{grid-column:1/-1;text-align:center;padding:3rem 0;color:var(--vine);font-style:italic}
+.more{display:block;margin:0 auto 3rem;background:var(--vine);color:var(--bg);border:0;border-radius:999px;padding:.7rem 1.8rem;font:inherit;font-weight:500;cursor:pointer}
+.more[hidden]{display:none}
+footer{text-align:center;padding:1.5rem;font-size:.78rem;color:var(--vine);font-family:'Playfair Display',Georgia,serif;font-style:italic}
+@media (max-width:520px){.grid{grid-template-columns:repeat(2,1fr);gap:.8rem}.tracks{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>The Playlist Garden</h1>
+  <p>over a thousand playlists, one vine</p>
+</header>
+
+<div class="bar">
+  <input id="q" type="search" placeholder="Search names, descriptions, songs…" aria-label="Search playlists">
+  <span class="count" id="count"></span>
+</div>
+
+<main class="grid" id="grid"></main>
+<button class="more" id="more" hidden>Show more</button>
+<footer>Updated automatically from Spotify</footer>
+
+<script>
+// Mock data. In your repo, the page loads playlists.json instead (same shape).
+const MOCK = [
+  {id:"1",name:"Track [ 0001 ]: All the Vibes",description:"Sun&#x27;s out, windows down &amp; no destination.",tracks:[["Alone With My Thoughts","Noah Floersch"],["Dull Boy","The Growlers"],["Stone Love","Pepper"],["Daisy","Delorians"],["Next Year","Two Door Cinema Club"]]},
+  {id:"2",name:"Track [ 0002 ]: Slow Mornings",description:"Coffee, soft light, nowhere to be.",tracks:[["Preoccupied","Mac DeMarco"],["Slip Away","Doc Robinson"],["Far Rider","Still Corners"]]},
+  {id:"3",name:"Track [ 0003 ]: Field Notes",description:"Songs for long drives and longer walks.",tracks:[["Hallways","HUNNY"],["Past Lives","BØRNS"],["Brand New","Ben Rector"],["Evil","Surfer Girl"]]},
+  {id:"4",name:"Track [ 0004 ]: Basement Static",description:"",tracks:[["Dope on a Rope","The Growlers"],["The Strange and the Kind","Surf Curse"],["Nice & Slow","Tomorrows Bad Seeds"]]},
+  {id:"5",name:"Track [ 0005 ]: Golden Hour",description:"Warm synths for the last hour of daylight.",tracks:[["Her Name Is Midnight","Baltazar Lora, Nico Pagni"],["OUTTA MY MIND","Monsune"],["affection","BETWEEN FRIENDS"]]},
+  {id:"6",name:"Track [ 0006 ]: Porch Songs",description:"Acoustic odds &amp; ends.",tracks:[["Meet In the Middle","Diamond Rio"],["She&#x27;s Gone","One Drop"],["Curtain Call","Harbr"]]},
+  {id:"7",name:"Track [ 0007 ]: Night Shift",description:"For the quiet hours at the lab.",tracks:[["Songs I Can&#x27;t Listen To","Neon Trees"],["TWO SUGARS","Tai Verdes"],["Trix in the Bag","Tai Verdes"]]},
+  {id:"8",name:"Track [ 0008 ]: Reggae Remixes",description:"Pacific coast, easy tempo.",tracks:[["Pacific Coast Highway","The Hip Abduction, Trevor Hall"],["always been you","Forrest., Forrest Frank"]]}
+];
+
+const PAGE = 24, palette = [["#b5451b","#f5eedc"],["#5c7a3e","#f5eedc"],["#d9a441","#2b1a0e"],["#2b1a0e","#d9a441"],["#8c3b1f","#e8d9b0"],["#7da05a","#2b1a0e"]];
+const dec = s => { const t = document.createElement("textarea"); t.innerHTML = s || ""; return t.value; };
+// Mock cover art: retro concentric circles as an SVG data URI
+function cover(i){
+  const [a,b] = palette[i % palette.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="${a}"/><circle cx="100" cy="100" r="78" fill="${b}"/><circle cx="100" cy="100" r="54" fill="${a}"/><circle cx="100" cy="100" r="30" fill="${b}"/><circle cx="100" cy="100" r="10" fill="${a}"/></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
+let data = [], shown = PAGE;
+const grid = document.getElementById("grid"), q = document.getElementById("q"),
+      more = document.getElementById("more"), count = document.getElementById("count");
+
+function match(p, s){
+  return !s || (p.name + " " + p.description + " " + p.tracks.map(t => t[0] + " " + t[1]).join(" ")).toLowerCase().includes(s);
+}
+function render(){
+  const s = q.value.trim().toLowerCase();
+  const list = data.filter(p => match(p, s));
+  grid.replaceChildren();
+  if (!list.length){ const e = document.createElement("div"); e.className = "empty"; e.textContent = "No playlists found."; grid.append(e); }
+  list.slice(0, shown).forEach(p => {
+    const a = document.createElement("a"); a.className = "card"; a.href = p.url; a.target = "_blank"; a.rel = "noopener";
+    const img = document.createElement("img"); img.src = p.image; img.alt = ""; img.loading = "lazy";
+    const body = document.createElement("div"); body.className = "body";
+    const n = document.createElement("div"); n.className = "name"; n.textContent = p.name;
+    body.append(n);
+    if (p.description){ const d = document.createElement("div"); d.className = "desc"; d.textContent = p.description; body.append(d); }
+    if (p.tracks.length){
+      const ul = document.createElement("ul"); ul.className = "tracks";
+      p.tracks.slice(0, 5).forEach(t => { const li = document.createElement("li"); li.textContent = t[0]; const sp = document.createElement("span"); sp.textContent = " — " + t[1]; li.append(sp); ul.append(li); });
+      body.append(ul);
+    }
+    a.append(img, body); grid.append(a);
+  });
+  count.textContent = list.length + " playlist" + (list.length === 1 ? "" : "s");
+  more.hidden = list.length <= shown;
+}
+q.addEventListener("input", () => { shown = PAGE; render(); });
+more.addEventListener("click", () => { shown += PAGE; render(); });
+
+// Normalise: real JSON has tracks as {title, artists}; mock uses [title, artists]
+function norm(list){
+  return list.map((p, i) => ({
+    name: dec(p.name), description: dec(p.description),
+    url: p.url || "https://open.spotify.com/playlist/" + p.id,
+    image: p.image || cover(i),
+    tracks: (p.tracks || []).map(t => Array.isArray(t) ? [dec(t[0]), dec(t[1])] : [dec(t.title), dec(t.artists)])
+  }));
+}
+fetch("playlists.json").then(r => r.ok ? r.json() : Promise.reject()).catch(() => MOCK).then(l => { data = norm(l); render(); });
+</script>
+</body>
+</html>

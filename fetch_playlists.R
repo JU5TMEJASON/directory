@@ -2,7 +2,7 @@
 # Pulls your public Spotify playlists and writes playlists/playlists.json
 # Env vars: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN,
 #           SPOTIFY_USER_ID
-# Optional: MAX_PLAYLISTS=10 for a quick test run
+# Optional: MAX_PLAYLISTS=10 for a quick test run; FETCH_TRACKS=1 for song previews (off by default)
 # Packages: httr2, jsonlite
 
 library(httr2)
@@ -14,6 +14,7 @@ client_secret <- Sys.getenv("SPOTIFY_CLIENT_SECRET")
 refresh_token <- Sys.getenv("SPOTIFY_REFRESH_TOKEN")
 user_id       <- Sys.getenv("SPOTIFY_USER_ID")
 max_test      <- as.integer(Sys.getenv("MAX_PLAYLISTS", "0"))
+fetch_tracks  <- Sys.getenv("FETCH_TRACKS", "0") == "1"   # set to "1" to add song previews
 n_tracks      <- 5
 out_file      <- "playlists/playlists.json"
 exclude_names <- c("SCAN TO VIEW")
@@ -35,7 +36,16 @@ api_get <- function(url, query = list()) {
   request(url) |>
     req_auth_bearer_token(token) |>
     req_url_query(!!!query) |>
-    req_retry(max_tries = 5) |>
+    req_retry(
+      max_tries = 3,
+      after = function(resp) {
+        ra <- suppressWarnings(as.numeric(resp_header(resp, "Retry-After")))
+        if (!is.na(ra) && ra > 120)
+          stop("Spotify rate limit: asked us to wait ", ra,
+               " seconds. Stopping; try again later.", call. = FALSE)
+        ra
+      }
+    ) |>
     req_perform() |>
     resp_body_json()
 }
@@ -65,12 +75,13 @@ if (max_test > 0) playlists <- head(playlists, max_test)
 # ── 2. Preview tracks (tries the newer /items endpoint first) ─────
 track_errors <- 0
 get_preview <- function(id) {
+  Sys.sleep(0.3)  # pace requests
   base <- paste0("https://api.spotify.com/v1/playlists/", id)
   res <- tryCatch(api_get(paste0(base, "/items"), list(limit = n_tracks)),
-                  error = function(e) NULL)
+                  error = function(e) if (grepl("rate limit", conditionMessage(e))) stop(e) else NULL)
   if (is.null(res))
     res <- tryCatch(api_get(paste0(base, "/tracks"), list(limit = n_tracks)),
-                    error = function(e) NULL)
+                    error = function(e) if (grepl("rate limit", conditionMessage(e))) stop(e) else NULL)
   if (is.null(res)) { track_errors <<- track_errors + 1; return(list()) }
 
   out <- list()
@@ -94,7 +105,7 @@ for (p in playlists) {
     description = p$description %||% "",
     image       = if (length(p$images) > 0) p$images[[1]]$url else NA,
     url         = p$external_urls$spotify,
-    tracks      = get_preview(p$id)
+    tracks      = if (fetch_tracks) get_preview(p$id) else list()
   )
   if (length(records) %% 100 == 0) message("  ...", length(records), " done")
 }

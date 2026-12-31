@@ -3,10 +3,12 @@
 # Env vars: SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN,
 #           SPOTIFY_USER_ID
 # Optional: MAX_PLAYLISTS=10 for a quick test run; FETCH_TRACKS=1 for song previews (off by default)
-# Packages: httr2, jsonlite
+# Packages: httr2, jsonlite, readxl
+# Tags come from the Google Sheet's "000" tab (see load_taxonomy below)
 
 library(httr2)
 library(jsonlite)
+library(readxl)
 
 # ── Config ────────────────────────────────────────────────────────
 client_id     <- Sys.getenv("SPOTIFY_CLIENT_ID")
@@ -72,6 +74,84 @@ message("Found ", length(playlists), " public playlists you own")
 
 if (max_test > 0) playlists <- head(playlists, max_test)
 
+# ── Tags from the workbook's "000" tab ────────────────────────────
+# 0-999   -> category from the range table in columns A:B (e.g. 255 -> Decades)
+# 1000+   -> genre family (thousands) and subgenre (hundreds) from columns C onward
+sheet_id   <- Sys.getenv("TAGS_SHEET_ID", "1vntYGc8vkKWE8zgmITgfVQAOVfrP4YNuiPhruhDJYhY")
+local_copy <- "Track_List_II.xlsx"   # fallback copy kept in the repo
+
+load_taxonomy <- function() {
+  path <- tempfile(fileext = ".xlsx")
+  ok <- tryCatch({
+    request(paste0("https://docs.google.com/spreadsheets/d/", sheet_id,
+                   "/export?format=xlsx")) |>
+      req_perform(path = path)
+    identical(readBin(path, "raw", 2), as.raw(c(0x50, 0x4b)))  # real xlsx starts with "PK"
+  }, error = function(e) FALSE)
+
+  if (!ok && file.exists(local_copy)) {
+    message("Tags: Google download failed, using ", local_copy)
+    path <- local_copy
+    ok <- TRUE
+  }
+  if (!ok) {
+    message("Tags: workbook unavailable; continuing without tags")
+    return(NULL)
+  }
+
+  mat <- as.matrix(suppressMessages(
+    read_excel(path, sheet = "000", col_names = FALSE, col_types = "text")
+  ))
+
+  cats <- list(); fams <- list(); subs <- list()
+  for (r in seq_len(nrow(mat))) {
+    # columns A:B -> category ranges for 0-999
+    a <- trimws(mat[r, 1]); b <- mat[r, 2]
+    if (!is.na(a) && !is.na(b) && nzchar(trimws(b))) {
+      rng <- NULL
+      if (grepl("^[0-9]+\\s*-\\s*[0-9]+$", a)) {
+        rng <- as.integer(strsplit(a, "\\s*-\\s*")[[1]])
+      } else if (grepl("^[0-9]+(\\.0+)?$", a)) {
+        n <- as.integer(as.numeric(a)); rng <- c(n, n + 99L)  # lone 300 = 300-399
+      }
+      if (!is.null(rng))
+        cats[[length(cats) + 1]] <- list(lo = rng[1], hi = rng[2], name = trimws(b))
+    }
+    # columns C onward -> (number, label) pairs for the genre tree
+    if (ncol(mat) >= 4) for (j in seq(3, ncol(mat) - 1, by = 2)) {
+      num <- suppressWarnings(as.numeric(mat[r, j])); lab <- mat[r, j + 1]
+      if (is.na(num) || is.na(lab) || !nzchar(trimws(lab))) next
+      num <- as.integer(num)
+      if (num %% 1000 == 0)     fams[[as.character(num %/% 1000)]] <- trimws(lab)
+      else if (num %% 100 == 0) subs[[as.character(num %/% 100)]]  <- trimws(lab)
+    }
+  }
+  message("Tags: ", length(cats), " categories, ", length(fams), " genre families, ",
+          length(subs), " subgenres loaded")
+  list(cats = cats, fams = fams, subs = subs)
+}
+taxonomy <- load_taxonomy()
+
+tags_for <- function(name) {
+  none <- list(kind = NA_character_, group = NA_character_, sub = NA_character_)
+  if (is.null(taxonomy)) return(none)
+  m <- regmatches(name, regexec("\\[\\s*([0-9 ]+?)\\s*\\]", name))[[1]]
+  if (length(m) < 2) return(none)
+  n <- suppressWarnings(as.integer(gsub(" ", "", m[2])))
+  if (is.na(n)) return(none)
+
+  if (n >= 1000) {
+    fam <- taxonomy$fams[[as.character(n %/% 1000)]]
+    if (is.null(fam)) return(none)
+    sb <- if (n %% 1000 >= 100) taxonomy$subs[[as.character(n %/% 100)]] else NULL
+    return(list(kind = "genre", group = fam, sub = sb %||% NA_character_))
+  }
+  for (cc in taxonomy$cats)
+    if (n >= cc$lo && n <= cc$hi)
+      return(list(kind = "category", group = cc$name, sub = NA_character_))
+  none
+}
+
 # ── 2. Preview tracks (tries the newer /items endpoint first) ─────
 track_errors <- 0
 get_preview <- function(id) {
@@ -99,12 +179,16 @@ get_preview <- function(id) {
 records <- list()
 for (p in playlists) {
   if (p$name %in% exclude_names) next
+  tg <- tags_for(p$name)
   records[[length(records) + 1]] <- list(
     id          = p$id,
     name        = p$name,
     description = p$description %||% "",
     image       = if (length(p$images) > 0) p$images[[1]]$url else NA,
     url         = p$external_urls$spotify,
+    kind        = tg$kind,
+    group       = tg$group,
+    sub         = tg$sub,
     tracks      = if (fetch_tracks) get_preview(p$id) else list()
   )
   if (length(records) %% 100 == 0) message("  ...", length(records), " done")

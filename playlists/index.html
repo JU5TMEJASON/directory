@@ -120,8 +120,14 @@ function norm(list){
     tracks: (p.tracks || []).map(t => Array.isArray(t) ? [dec(t[0]), dec(t[1])] : [dec(t.title), dec(t.artists)])
   }));
 }
-fetch("playlists.json").then(r => r.ok ? r.json() : Promise.reject()).catch(() => MOCK).then(l => { data = norm(l); render(); });
+// Sort by the number inside "Track [ 0001 ]: ..." (spaces tolerated), then by name
+function sortKey(p){
+  const m = p.name.match(/\[\s*([\d\s]+?)\s*\]/);
+  return m ? parseInt(m[1].replace(/\s+/g, ""), 10) : Infinity;
+}
+const byNumber = (a, b) => (sortKey(a) - sortKey(b)) || a.name.localeCompare(b.name, undefined, {numeric: true});
+
+fetch("playlists.json").then(r => r.ok ? r.json() : Promise.reject()).catch(() => MOCK).then(l => { data = norm(l).sort(byNumber); render(); });
 </script>
 </body>
 </html>
-

@@ -19,7 +19,7 @@ jobs:
           use-public-rspm: true
 
       - name: Install R packages
-       run: Rscript -e 'install.packages(c("httr2", "jsonlite", "readxl"))'
+        run: Rscript -e 'install.packages(c("httr2","jsonlite", "readxl"))'
 
       - name: Fetch playlists
         env:

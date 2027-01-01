@@ -35,6 +35,13 @@ header p{font-family:'Playfair Display',Georgia,serif;font-style:italic;color:va
 .tracks{list-style:none;border-top:1px dashed var(--line);margin-top:.3rem;padding-top:.5rem;font-size:.75rem;line-height:1.5}
 .tracks li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tracks span{color:var(--vine)}
+.filters{max-width:1100px;margin:0 auto;padding:0 1.25rem .5rem;display:flex;flex-direction:column;gap:.6rem}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.chips-title{font-family:'Playfair Display',Georgia,serif;font-style:italic;color:var(--vine);font-size:.9rem;margin-right:.3rem}
+.chip{background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:999px;padding:.25rem .8rem;font:inherit;font-size:.8rem;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--vine);color:var(--bg);border-color:var(--vine)}
+.tagline{font-size:.72rem;color:var(--vine)}
 .empty{grid-column:1/-1;text-align:center;padding:3rem 0;color:var(--vine);font-style:italic}
 .more{display:block;margin:0 auto 3rem;background:var(--vine);color:var(--bg);border:0;border-radius:999px;padding:.7rem 1.8rem;font:inherit;font-weight:500;cursor:pointer}
 .more[hidden]{display:none}
@@ -53,6 +60,7 @@ footer{text-align:center;padding:1.5rem;font-size:.78rem;color:var(--vine);font-
   <span class="count" id="count"></span>
 </div>
 
+<div class="filters" id="filters"></div>
 <main class="grid" id="grid"></main>
 <button class="more" id="more" hidden>Show more</button>
 <footer>Updated automatically from Spotify</footer>
@@ -79,16 +87,16 @@ function cover(i){
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 
-let data = [], shown = PAGE;
+let data = [], shown = PAGE, selGroup = null, selSub = null;
 const grid = document.getElementById("grid"), q = document.getElementById("q"),
       more = document.getElementById("more"), count = document.getElementById("count");
 
 function match(p, s){
-  return !s || (p.name + " " + p.description + " " + p.tracks.map(t => t[0] + " " + t[1]).join(" ")).toLowerCase().includes(s);
+  return !s || (p.name + " " + p.description + " " + (p.group || "") + " " + (p.sub || "") + " " + p.tracks.map(t => t[0] + " " + t[1]).join(" ")).toLowerCase().includes(s);
 }
 function render(){
   const s = q.value.trim().toLowerCase();
-  const list = data.filter(p => match(p, s));
+  const list = data.filter(p => match(p, s) && (!selGroup || p.group === selGroup) && (!selSub || p.sub === selSub));
   grid.replaceChildren();
   if (!list.length){ const e = document.createElement("div"); e.className = "empty"; e.textContent = "No playlists found."; grid.append(e); }
   list.slice(0, shown).forEach(p => {
@@ -97,6 +105,8 @@ function render(){
     const body = document.createElement("div"); body.className = "body";
     const n = document.createElement("div"); n.className = "name"; n.textContent = p.name;
     body.append(n);
+    const tl = [p.group, p.sub].filter(Boolean).join(" \u00b7 ");
+    if (tl){ const t = document.createElement("div"); t.className = "tagline"; t.textContent = tl; body.append(t); }
     if (p.description){ const d = document.createElement("div"); d.className = "desc"; d.textContent = p.description; body.append(d); }
     if (p.tracks.length){
       const ul = document.createElement("ul"); ul.className = "tracks";
@@ -107,14 +117,44 @@ function render(){
   });
   count.textContent = list.length + " playlist" + (list.length === 1 ? "" : "s");
   more.hidden = list.length <= shown;
+  renderFilters();
+}
+function tally(list, key){
+  const m = new Map();
+  list.forEach(p => { if (p[key]) m.set(p[key], (m.get(p[key]) || 0) + 1); });
+  return [...m];
+}
+function renderFilters(){
+  const box = document.getElementById("filters");
+  box.replaceChildren();
+  const row = (title, items, selected, pick) => {
+    if (!items.length) return;
+    const r = document.createElement("div"); r.className = "chips";
+    const t = document.createElement("span"); t.className = "chips-title"; t.textContent = title; r.append(t);
+    items.forEach(([name, n]) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = "chip" + (name === selected ? " on" : "");
+      b.textContent = name + " (" + n + ")";
+      b.addEventListener("click", () => pick(name === selected ? null : name));
+      r.append(b);
+    });
+    box.append(r);
+  };
+  const pickGroup = g => { selGroup = g; selSub = null; shown = PAGE; render(); };
+  const pickSub = g => { selSub = g; shown = PAGE; render(); };
+  row("Genre", tally(data.filter(p => p.kind === "genre"), "group"), selGroup, pickGroup);
+  if (selGroup) row("Subgenre", tally(data.filter(p => p.group === selGroup), "sub"), selSub, pickSub);
+  row("Collection", tally(data.filter(p => p.kind === "category"), "group"), selGroup, pickGroup);
 }
 q.addEventListener("input", () => { shown = PAGE; render(); });
 more.addEventListener("click", () => { shown += PAGE; render(); });
 
 // Normalise: real JSON has tracks as {title, artists}; mock uses [title, artists]
+const cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : null;
 function norm(list){
   return list.map((p, i) => ({
     name: dec(p.name), description: dec(p.description),
+    kind: p.kind || null, group: cap(p.group), sub: cap(p.sub),
     url: p.url || "https://open.spotify.com/playlist/" + p.id,
     image: p.image || cover(i),
     tracks: (p.tracks || []).map(t => Array.isArray(t) ? [dec(t[0]), dec(t[1])] : [dec(t.title), dec(t.artists)])
